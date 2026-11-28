@@ -17,6 +17,7 @@ Newest first. Each release is a `## AxeForge vX.Y.Z` section; the release workfl
 - **Swarm control.** The Swarm page can switch quiet hours on or off, update or restart every AxeForge miner in the list at once, and shows what each one answered.
 - **Pool auto-pick.** In failover mode, "Pick the fastest pool" mines on the connected pool that hears about new blocks first, measured on every pool. It needs 3 blocks on each and moves at most once an hour, only for a 300 ms gain.
 - **Three new screen pages**, on both screens and in every theme (switch them on under Screen → Pages): History, the bitcoin price with its 24 h line, what a block and a sat are worth in your currency, and a solo lottery ticket with your odds today and this year and how close your best share came. A new best share fills the screen with confetti for a few seconds; a found block for 20.
+- **Avalon Nano 3S, experimental.** Canaan opened the Nano 3S firmware (Linux on a K230). `ports/nano3s` runs AxeForge on it in place of Canaan's web server, on top of Canaan's own miner: the dashboard, work modes, quiet hours, pools, History, alerts and logs. Built for RISC-V and tested against a simulator of the miner API; not yet run on a real unit.
 - **Daily report.** Switch on "Daily report" in the notification events and pick an hour: once a day Discord or Telegram gets the last 24 hours in one message: average hashrate, shares, best share, energy (and cost, with your electricity price set), the hottest chip, and how many entries the History got. Off by default.
 
 ### Fixes

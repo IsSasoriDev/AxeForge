@@ -1,0 +1,67 @@
+#!/bin/sh
+### BEGIN INIT INFO
+# Provides:        axeforge
+# Default-Start:   2 3 4 5
+# Default-Stop:    0 1 6
+# Short-Description: AxeForge web UI and features for the Avalon Nano 3S
+### END INIT INFO
+#
+# Takes the place of Canaan's miner-web (same start order, same port 80).
+# Canaan's mm_miner, asic_miner and core_miner keep running the hardware;
+# axeforged talks to core_miner over /run/avalon_miner_api.sock.
+
+: "${DAEMON:=/usr/sbin/axeforged}"
+: "${SHARE:=/usr/share/axeforge}"
+: "${LOG_DIR:=/data/userdata/log}"
+PORT=80
+PIDFILE=/var/run/axeforge.pid
+LOG=$LOG_DIR/axeforge.log
+
+# Restart axeforged whenever it exits, waiting longer while it keeps failing.
+supervise() {
+    child=
+    trap '[ -n "$child" ] && kill "$child" 2>/dev/null; exit 0' TERM INT
+    delay=3
+    while :; do
+        started=$(cut -d. -f1 /proc/uptime)
+        "$DAEMON" --port "$PORT" --share "$SHARE" --data /data/userconfig >> "$LOG" 2>&1 &
+        child=$!
+        wait "$child"
+        child=
+        [ $(($(cut -d. -f1 /proc/uptime) - started)) -ge 60 ] && delay=3
+        sleep "$delay" &
+        child=$!
+        wait "$child"
+        child=
+        delay=$((delay * 2))
+        [ "$delay" -gt 60 ] && delay=60
+    done
+}
+
+case "$1" in
+    start)
+        echo "Starting AxeForge on port $PORT"
+        [ -x /usr/sbin/avalon-data-mount.sh ] && /usr/sbin/avalon-data-mount.sh
+        mkdir -p "$LOG_DIR"
+        # keep the log small: one old copy
+        [ -f "$LOG" ] && [ "$(wc -c < "$LOG")" -gt 1048576 ] && mv -f "$LOG" "$LOG.1"
+        start-stop-daemon -S -b -m -p $PIDFILE -x /bin/sh -- "$0" supervise
+        ;;
+    stop)
+        echo "Stopping AxeForge"
+        start-stop-daemon -K -p $PIDFILE 2>/dev/null
+        rm -f $PIDFILE
+        ;;
+    restart)
+        $0 stop
+        sleep 1
+        $0 start
+        ;;
+    supervise)
+        supervise
+        ;;
+    *)
+        echo "Usage: $0 {start|stop|restart}"
+        exit 1
+        ;;
+esac

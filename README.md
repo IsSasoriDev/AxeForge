@@ -32,6 +32,7 @@ AxeForge runs on 24 boards: the NerdQAxe family and most Bitaxes, plus a few oth
 - **Home Assistant** over MQTT with auto-discovery, and **Swarm control** to update or quiet every miner at once.
 - **Health watch**: a 24 h power-supply graph, each chip's error rate against its own normal, and an alert when the hashrate drops.
 - **Screen pages** for the History, the bitcoin price and your solo lottery odds, and confetti for a new best share.
+- **Avalon Nano 3S** (experimental): AxeForge on Canaan's open-source Linux firmware, see [ports/nano3s](ports/nano3s).
 - **History** kept over restarts: power cuts, brownouts, crashes, faults and watchdog restarts with the time they happened.
 - **Extras**: Swarm view of every miner on your network, Discord and Telegram alerts, electricity-price pausing, a power-supply check, two-factor login and Ethernet.
 

@@ -358,7 +358,10 @@ hashrate as one chip per pool — or uses them as failover.</div>
 </section>
 
 <!-- ============================== TUNING -->
-<section id="tuning"><form data-f><div class="card"><h3>Mode</h3>
+<section id="tuning"><form data-f><div class="card" id="nanomode" style="display:none"><h3>Work mode <span class="tag" id="nanomodest">--</span></h3>
+<div class="row"><div><label title="The Nano 3S's own power levels. Canaan's firmware sets the clock and voltage for each, per chip, from its factory calibration.">Mode</label><select name="workmode"><option value="0">Eco (quiet, least power)</option><option value="1">Standard</option><option value="2">Super (most hashrate)</option></select></div></div>
+<p class="note">Applied when you save. Quiet hours below switch to Eco for the night and back to this mode in the morning.</p></div>
+<div class="card"><h3>Mode</h3>
 <div class="switch"><div><b>Auto-tune</b><span>Climbs the clock, adds voltage on errors, stops at thermal/power/error walls, then trims voltage back down.</span></div><input class="tg" type="checkbox" name="atune"></div>
 <div class="row" style="margin-top:12px"><div><label title="Most hashrate climbs until a thermal, power or error wall. Under a power limit it stops at your watts. Best efficiency holds the voltage and climbs only while joules per terahash keep falling.">Tuning goal</label><select name="tgoal" id="tgoal" onchange="goalUi()"><option value="0">Most hashrate</option><option value="1">Most hashrate under a power limit</option><option value="2">Best efficiency (J/TH)</option></select></div>
 <div id="pcaprow"><label title="Measured at the 12 V input. The tuner stops climbing before the miner draws more than this. Always below the board&#x27;s compiled-in limit.">Power limit (W, input)</label><input name="pcap" type="number" min="0" max="2000" step="1" placeholder="board limit"></div></div>
@@ -693,6 +696,18 @@ async function loadHealth(){try{const h=await(await fetch('/api/health')).json()
 async function healthReset(){if(!confirm("Forget each chip's normal and learn it again?"))return;await act('/api/health/reset','{}');loadHealth()}
 async function swAct(a){await act('/api/swarm',JSON.stringify({action:a}));setTimeout(loadSwarm,6000)}
 function swRestart(){if(confirm('Restart every other AxeForge miner in the list?'))swAct('restart')}
+/* ---------------- Avalon Nano 3S (AxeForge on Canaan's Linux firmware): hide what only the ESP32 boards have */
+let NANO=false;
+function nanoUi(){const m=$('nanomodest');if(m)m.textContent=['eco','standard','super'][S.workmode]||'--';if(NANO)return;NANO=true;
+ ['display','network','clock'].forEach(t=>{const b=document.querySelector(`nav button[data-t="${t}"]`);if(b)b.style.display='none'});
+ const keep=['Work mode','Quiet hours'],hide=['Firmware update','Self-test','Power supply, 24 h','Chip health','Home Assistant','Two-factor login','Heatsink','Solo payout check','Best shares','Live share hash'];
+ document.querySelectorAll('#tuning .card').forEach(c=>{const h=c.querySelector('h3');c.style.display=h&&keep.some(k=>h.textContent.startsWith(k))?'':'none'});
+ document.querySelectorAll('.card').forEach(c=>{const h=c.querySelector('h3');if(h&&hide.some(k=>h.textContent.startsWith(k)))c.style.display='none'});
+ ['quietclk','quietfan','quietscr'].forEach(n=>{const e=document.querySelector(`[name=${n}]`);if(e)e.closest('.row>div').style.display='none'});
+ {const q=document.querySelector('[name=quieton]');if(q){const sp=q.closest('.switch').querySelector('span');if(sp)sp.textContent='Between these hours the Nano runs in Eco mode, quieter and cooler, then goes back to the work mode above.'}}
+ document.querySelectorAll('#tuning button').forEach(b=>{if(/auto-tune/i.test(b.textContent))b.style.display='none'});
+ $('nanomode').style.display='';const pm=$('pmodeseg');if(pm)pm.closest('.card').style.display='none';
+ document.title='AxeForge · Avalon Nano 3S'}
 async function act(u,body){try{const r=await fetch(u,{method:'POST',body:body||''});const x=await r.text();toast(x);return x}catch(e){toast('Request failed')}}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const hr=g=>g>=1000?[(g/1000).toFixed(2),'TH/s']:[g.toFixed(0),'GH/s'];
@@ -768,6 +783,7 @@ function blocks(m){
  $('fees').textContent=`fees ${m.feeFast.toFixed(0)} / ${m.feeHour.toFixed(0)} / ${m.feeEco.toFixed(0)} sat/vB`}
 
 async function tick(){try{S=await (await fetch('/api/status')).json()}catch(e){return}
+ if(S.platform=='nano3s')nanoUi();
  document.documentElement.dataset.scr=S.screen||'';
  const L=cfg.limits||{chipCrit:80,vrCrit:100,maxPower:100,maxFreq:750};
  const [v,u]=hr(S.hashrate);$('hrv').textContent=v;$('hru').textContent=u;

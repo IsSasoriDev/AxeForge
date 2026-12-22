@@ -13,6 +13,7 @@
 #include "core/dust.h"
 #include "core/energy.h"
 #include "core/fancurve.h"
+#include "core/crashlog.h"
 #include "core/incidents.h"
 #include "core/ota_guard.h"
 #include "core/psu.h"
@@ -31,6 +32,7 @@
 #include "net/price.h"
 #include "net/solar.h"
 #include "net/swarm.h"
+#include "net/plug.h"
 #include "net/wifi.h"
 
 static const char *TAG = "monitor";
@@ -209,11 +211,14 @@ static void monitor_task(void *)
         board::read_telemetry();
         psu::tick();
         ota_guard::tick();
+        crashlog::tick();
+        wifi::tick();
         energy::tick();
         if (g_state.uptime_s % 60 == 0) {
             dust::tick_minute();
             report::tick_minute();
             health::tick_minute();
+            plug::tick_minute();
         }
         Settings &cfg = settings::get();
         const board::Limits &lim = board::limits();

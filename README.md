@@ -140,9 +140,14 @@ Every board below has been run by owners, apart from the ones marked otherwise. 
 - **Voltage floors and weak chips:** a clock where the chips stopped never runs below that voltage plus 25 mV again; a chip that stops twice in a week is reported.
 - **Smarter failover and Swarm copy:** a pool that rejects too much or answers too slowly is skipped for 30 minutes; Swarm copies groups of settings to the other AxeForge miners.
 - **Support file:** one download with everything a bug report needs, without passwords.
+- **Boost:** full power for 1, 2 or 4 hours over quiet hours, the schedule, solar, heater mode and the price, from *Tuning* or for the whole Swarm.
+- **Solar by device:** pick an APsystems EZ1, OpenDTU, AhoyDTU, Shelly EM / 3EM / Pro 3EM, Fronius or a Home Assistant sensor and type its address; any other source works by URL.
+- **Crash report and safe mode:** a crash is recorded with its task and call stack and shown under *System*, no USB cable needed. Three crashes in a row at start-up start the miner without Ethernet and the extras, so you can reach and update it.
+- **Safer network changes:** a new Wi-Fi network that doesn't connect within 2 minutes is dropped for the old one. Wi-Fi and Ethernet can have fixed addresses, with DHCP as the way back when they don't work.
+- **Grafana:** a ready dashboard for `/api/metrics` in [`docs/grafana`](docs/grafana).
 - **Self-test:** *System → Self-test* checks sensors, regulator, chips and fans, then measures hashrate, hardware errors and power for a minute while mining.
 - **Two-factor login:** optional. With it on, every change (settings, pools, firmware upload) needs a 6-digit code from an authenticator app; a login lasts 12 hours or until a reboot. If you lose the app, reflash with *Erase*.
-- **Setup without typing:** *Network* lists the Wi-Fi networks in range. While the setup network is open, the miner can also be set up over Bluetooth with Espressif's free "ESP BLE Provisioning" app (it shows up as `PROV_AXEFORGE_XXXX`). Bluetooth turns off and gives its memory back once Wi-Fi works.
+- **Setup without typing:** *Network* lists the Wi-Fi networks in range. While a new miner's setup network is open, it can also be set up over Bluetooth with Espressif's free "ESP BLE Provisioning" app (it shows up as `PROV_AXEFORGE_XXXX`). Bluetooth turns off and gives its memory back once Wi-Fi works.
 - **Ethernet (NerdQAxe family):** the W5500 Ethernet adapter that plugs onto the NerdQAxe header is found at boot, and the Bitfortun BS-1's built-in port works too. On the NerdQX and NerdOctaxe-γ with die sensors the header pins are taken, so Ethernet is skipped there.
 - **Accessory port (Bitaxe):** the AxeOS accessory protocol on the Bitaxe's accessory header (GPIO39/40, 115200 baud), so displays and controllers made for AxeOS work with AxeForge. Unlike AxeOS, it never sends the Wi-Fi password out.
 - **Advanced chip timing:** job interval and, on BM1370 boards, the version-rolling speed, under *Tuning*. Leave them at 0 for the board's defaults.

@@ -17,9 +17,11 @@
 
 #include "core/board.h"
 #include "core/board_config.h"
+#include "core/json_util.h"
 #include "core/ota_guard.h"
 #include "core/settings.h"
 #include "core/state.h"
+#include "net/http_util.h"
 #include "net/netping.h"
 #include "net/wifi.h"
 
@@ -171,17 +173,27 @@ const char *state_name(State s)
     }
 }
 
-static bool parse_ver(const char *v, int out[3])
+// "1.7.0", "1.7.0-beta.2", "1.7.0-rc.1". The fourth number orders pre-releases
+// before the release they lead up to.
+static bool parse_ver(const char *v, int out[4])
 {
     if (*v == 'v') v++;
-    return sscanf(v, "%d.%d.%d", &out[0], &out[1], &out[2]) == 3;
+    if (sscanf(v, "%d.%d.%d", &out[0], &out[1], &out[2]) != 3) return false;
+    out[3] = 1000000;
+    const char *pre = strchr(v, '-');
+    if (pre) {
+        const char *num = strpbrk(pre, "0123456789");
+        out[3] = !strncmp(pre, "-beta", 5) || !strncmp(pre, "-rc", 3) ? (pre[1] == 'r' ? 1000 : 0) + (num ? atoi(num) % 1000 : 0)
+                                                                      : 1000000;  // "-dev.<sha>": a build of our own
+    }
+    return true;
 }
 
 static bool is_newer(const char *tag, const char *cur)
 {
-    int a[3], b[3];
+    int a[4], b[4];
     if (!parse_ver(tag, a) || !parse_ver(cur, b)) return false;
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < 4; i++)
         if (a[i] != b[i]) return a[i] > b[i];
     return false;
 }
@@ -236,6 +248,25 @@ static void latest_tag(const char *repo, char *tag, size_t cap)
     if (c) esp_http_client_cleanup(c);
 }
 
+// The newest release with pre-releases counted, from the site's API (GitHub's
+// paths: <site>/api/repos/O/R/releases). "" when it doesn't answer.
+static void newest_tag(const char *repo, char *tag, size_t cap)
+{
+    tag[0] = 0;
+    const char *host = strstr(repo, "://");
+    const char *path = host ? strchr(host + 3, '/') : nullptr;
+    if (!path) return;
+    char url[192];
+    if (strstr(repo, "://github.com/")) snprintf(url, sizeof(url), "https://api.github.com/repos%s/releases?per_page=1", path);
+    else snprintf(url, sizeof(url), "%.*s/api/repos%s/releases?per_page=1", (int) (path - repo), repo, path);
+    char *body = http::get(url, 160 * 1024, 15000);  // the notes and 60-odd files of one release
+    cJSON *j = body ? json_parse(body) : nullptr;
+    free(body);
+    cJSON *t = json_walk(j, "0.tag_name");
+    if (cJSON_IsString(t) && strlen(t->valuestring) < cap && !strpbrk(t->valuestring, "/?#% ")) strcpy(tag, t->valuestring);
+    cJSON_Delete(j);
+}
+
 static void do_check()
 {
     s_info.state = State::Checking;
@@ -245,6 +276,11 @@ static void do_check()
         const char *repo = i < 0 ? own : SOURCES[i];
         if (!repo[0]) continue;
         latest_tag(repo, tag, sizeof(tag));
+        if (settings::get().update_beta) {
+            char beta[24];
+            newest_tag(repo, beta, sizeof(beta));
+            if (beta[0] && (!tag[0] || is_newer(beta, tag))) strcpy(tag, beta);
+        }
         if (tag[0]) snprintf(s_repo, sizeof(s_repo), "%s", repo);
     }
     if (!tag[0]) {

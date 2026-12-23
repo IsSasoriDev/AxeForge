@@ -287,6 +287,7 @@ static cJSON *status_json()
         cJSON_AddStringToObject(uj, "state", fwupdate::state_name(u.state));
         cJSON_AddNumberToObject(uj, "pct", u.pct);
         cJSON_AddStringToObject(uj, "msg", u.msg);
+        cJSON_AddStringToObject(uj, "source", fwupdate::source());
         cJSON_AddBoolToObject(uj, "auto", settings::get().auto_update);
     }
     {
@@ -623,6 +624,7 @@ static cJSON *settings_json()
     cJSON_AddBoolToObject(r, "hasEth", HAS_ETH);
     cJSON_AddBoolToObject(r, "ethonly", c.eth_only);
     cJSON_AddStringToObject(r, "updurl", c.update_url);
+    cJSON_AddNumberToObject(r, "updsrc", c.update_src);
     cJSON_AddBoolToObject(r, "updbeta", c.update_beta);
     cJSON_AddBoolToObject(r, "plugon", c.plug_on);
     cJSON_AddNumberToObject(r, "plugtype", c.plug_type);
@@ -826,6 +828,7 @@ static esp_err_t settings_post(httpd_req_t *req)
     cJSON *wp = cJSON_GetObjectItem(j, "wpass");
     if (cJSON_IsString(wp) && wp->valuestring[0]) wifi_new |= copy_str(j, "wpass", c.wifi_pass, sizeof(c.wifi_pass));
     if (wifi_new) {
+        wifi::network_edited();  // still on the old network until the restart
         reboot = true;
         // on trial: without a connection in two minutes the old network comes back
         // (wifi::tick). A second change during a trial keeps the one that worked.
@@ -1048,8 +1051,11 @@ static esp_err_t settings_post(httpd_req_t *req)
             fwupdate::check_now();
         }
     }
-    // update source: empty = the built-in list
+    // where updates are looked for and downloaded from
     {
+        const uint8_t src_was = c.update_src;
+        char url_was[sizeof(c.update_url)];
+        strcpy(url_was, c.update_url);
         char uu[sizeof(c.update_url)];
         snprintf(uu, sizeof(uu), "%s", c.update_url);
         if (copy_str(j, "updurl", uu, sizeof(uu))) {
@@ -1058,6 +1064,9 @@ static esp_err_t settings_post(httpd_req_t *req)
             if (!uu[0] || valid_base_url(uu)) snprintf(c.update_url, sizeof(c.update_url), "%s", uu);
             else ESP_LOGW(TAG, "update address ignored: needs http:// or https:// and a host");
         }
+        c.update_src = (uint8_t) get_int(j, "updsrc", c.update_src, 0, 3);
+        if (c.update_src == 3 && !c.update_url[0]) c.update_src = 0;  // no address, nothing to ask
+        if (c.update_src != src_was || (c.update_src == 3 && strcmp(c.update_url, url_was))) fwupdate::source_changed();
     }
     // smart plug
     {

@@ -565,7 +565,8 @@ hashrate as one chip per pool — or uses them as failover.</div>
 <div class="switch"><div><b>Install updates automatically</b><span>The miner checks for a new AxeForge release every 6 hours and installs it by itself, then restarts. Off: the dashboard tells you and you press Update now.</span></div><input class="tg" type="checkbox" id="autoupd" onchange="act('/api/settings',JSON.stringify({autoupdate:this.checked}))"></div>
 <div class="switch"><div><b>Beta versions</b><span>Also offer test versions before they become a release. They are signed like the others, and roll back the same way, but may have rough edges.</span></div><input class="tg" type="checkbox" id="updbeta" onchange="act('/api/settings',JSON.stringify({updbeta:this.checked}))"></div>
 <div class="btns" style="margin:4px 0 10px"><button class="btn alt sm" type="button" onclick="act('/api/update','check')">Check for updates</button><button class="btn sm" type="button" id="updnow2" style="display:none" onclick="updNow()">Update now</button><span class="note" id="updmsg" style="margin:0"></span></div>
-<div class="row"><div><label title="Where the miner looks for new releases first. Empty uses the AxeForge site, with GitHub as the fallback. Releases must be signed with the AxeForge key either way.">Update address</label><input id="updurl" placeholder="https://anvil.hitech-gsm.ro/eduionita/AxeForge"></div><div style="align-self:end"><button class="btn alt sm" type="button" onclick="act('/api/settings',JSON.stringify({updurl:$('updurl').value.trim()}))">Save address</button></div></div>
+<div class="row"><div><label title="Updates are looked for here and downloaded from here. Releases must be signed with the AxeForge key wherever they come from.">Get updates from</label><select id="updsrc" onchange="updSrc(true)"><option value="0">Automatic (AxeForge site, then GitHub)</option><option value="1">AxeForge site</option><option value="2">GitHub</option><option value="3">My own address</option></select></div>
+<div id="updurlrow"><label>Address</label><input id="updurl" placeholder="https://my-site/me/AxeForge"></div><div id="updurlbtn" style="align-self:end"><button class="btn alt sm" type="button" onclick="updSrc(true,true)">Save address</button></div></div>
 <div class="switch"><div><b>Roll back a bad update</b><span>If new firmware crashes at start-up twice, or is online but not mining 10 minutes after boot, the previous firmware starts again. It is kept once it has mined normally for 2 minutes.</span></div><input class="tg" type="checkbox" id="otaguard" onchange="act('/api/settings',JSON.stringify({otaguard:this.checked}))"></div>
 <div id="otabox" style="display:none"><p class="note">This firmware is still on probation.</p><div class="btns"><button class="btn alt sm" onclick="act('/api/ota/keep')">Keep this version</button></div></div></div>
 </div>
@@ -632,19 +633,23 @@ const verNum=v=>{const m=/^v?(\d+)\.(\d+)\.(\d+)/.exec(v||'');return m?[+m[1],+m
 const verNewer=(a,b)=>{for(let i=0;i<3;i++){if(a[i]!=b[i])return a[i]>b[i]}return false};
 function showUpd(html,tag,btns,force){const b=$('updban');let skip='';try{skip=localStorage.getItem('af-upd-skip')||''}catch(e){}
  if(!force&&skip===tag){b.classList.remove('on');return}
- $('updtxt').innerHTML=html;$('updlink').href=SRC+'/releases/tag/'+encodeURIComponent(tag);$('updnow').style.display=btns?'':'none';
+ $('updtxt').innerHTML=html;$('updlink').href=((S.update||{}).source||SRCS[cfg.updsrc==2?1:0])+'/releases/tag/'+encodeURIComponent(tag);$('updnow').style.display=btns?'':'none';
  b.dataset.tag=tag;b.classList.add('on')}
 let updChecked=false;
-async function checkUpdate(cur){if(updChecked||!verNum(cur))return;updChecked=true;
+async function checkUpdate(cur){const gh=cfg.updsrc==2;if(updChecked||cfg.updsrc===undefined||cfg.updsrc==3||!verNum(cur))return;updChecked=true;
  let r=null;try{r=JSON.parse(localStorage.getItem('af-upd')||'null')}catch(e){}
- if(!r||Date.now()-r.t>6*3600e3){try{const j=await rawFetch('https://anvil.hitech-gsm.ro/api/repos/eduionita/AxeForge/releases/latest',{headers:{Accept:'application/json'}}).then(x=>x.ok?x.json():null);
-  if(!j||!j.tag_name)return;r={t:Date.now(),tag:j.tag_name};try{localStorage.setItem('af-upd',JSON.stringify(r))}catch(e){}}catch(e){return}}
+ if(!r||r.gh!==gh||Date.now()-r.t>6*3600e3){try{const j=await rawFetch(gh?'https://api.github.com/repos/IsSasoriDev/AxeForge/releases/latest':'https://anvil.hitech-gsm.ro/api/repos/eduionita/AxeForge/releases/latest',{headers:{Accept:'application/json'}}).then(x=>x.ok?x.json():null);
+  if(!j||!j.tag_name)return;r={t:Date.now(),gh,tag:j.tag_name};try{localStorage.setItem('af-upd',JSON.stringify(r))}catch(e){}}catch(e){return}}
  const nv=verNum(r.tag);if(nv&&verNewer(nv,verNum(cur)))showUpd(`<b>AxeForge ${esc(r.tag)} is out.</b> This miner runs v${esc(S.version)}.`,r.tag,false)}
 function updShow(S){const u=S.update||{};$('updmsg').textContent=u.msg||'';$('updnow2').style.display=u.newer&&u.state!='downloading'?'':'none';
  if(u.state=='downloading'){showUpd(`<b>Updating to ${esc(u.latest)}: ${u.pct|0}%.</b> The miner restarts by itself when it's installed; this page comes back after.`,u.latest,false,true);return}
  if(u.latest){if(u.newer)showUpd(`<b>AxeForge ${esc(u.latest)} is out.</b> This miner runs v${esc(S.version)}.`+(u.state=='failed'?` <span style="color:var(--red)">${esc(u.msg)}</span>`:''),u.latest,true);
   else $('updban').classList.remove('on');return}
  checkUpdate(S.version)}
+// a change is saved at once, apart from an own address, which needs typing first
+function updSrc(save,url){const v=+$('updsrc').value,u=$('updurl').value.trim();$('updurlrow').style.display=$('updurlbtn').style.display=v==3?'':'none';
+ if(!save||(v==3&&!url))return;if(v==3&&!/^https?:\/\/[^\/]/.test(u)){toast('Type the address first, with https://');return}
+ updChecked=false;cfg.updsrc=v;act('/api/settings',JSON.stringify(v==3?{updsrc:3,updurl:u}:{updsrc:v}))}
 async function updNow(){$('updnow').disabled=$('updnow2').disabled=true;await act('/api/update');setTimeout(()=>{$('updnow').disabled=$('updnow2').disabled=false},3000)}
 function updClose(){const b=$('updban');b.classList.remove('on');try{localStorage.setItem('af-upd-skip',b.dataset.tag||'')}catch(e){}}
 // DTV theme background: AxeMobile's black hole, ray-traced live in WebGL at reduced
@@ -710,7 +715,7 @@ dtvBH(document.documentElement.dataset.theme=='dtv');
 // AxeMobile corner card on the dashboard; the x hides it for this browser
 (()=>{const a=document.getElementById('axm');if(!a)return;try{if(localStorage.getItem('af-axm')==='0')a.classList.add('off')}catch(e){}
 a.querySelector('.x').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();a.classList.add('off');try{localStorage.setItem('af-axm','0')}catch(e){}})})();
-const SRC='https://anvil.hitech-gsm.ro/eduionita/AxeForge';
+const SRC='https://anvil.hitech-gsm.ro/eduionita/AxeForge',SRCS=[SRC,'https://github.com/IsSasoriDev/AxeForge'];
 function tab(t){cur=t;document.querySelectorAll('nav button[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t==t));
  document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==t));$('title').textContent=titles[t];history.replaceState(null,'','#'+t);
  if(t=='display'){shot();drawCanvas()}if(t=='system'){pollLogs();pollSelftest();loadOtp();loadInc();loadPsu();loadHealth()}if(t=='swarm')loadSwarm();if(t=='pools'){loadScores();loadBests();loadPoolStats()}}
@@ -915,7 +920,7 @@ async function loadCfg(){cfg=await (await fetch('/api/settings')).json();setThem
  $('jobms').placeholder=cfg.jobmsDefault+' (default)';$('vrrow').style.display=cfg.vrSupported?'':'none';
  $('baprow').style.display=cfg.hasBap?'':'none';$('otaguard').checked=!!cfg.otaguard;$('autoupd').checked=!!cfg.autoupdate;$('updbeta').checked=!!cfg.updbeta;$('chipworkers').checked=!!cfg.chipworkers;
  {const pu=document.querySelector('[name=priceurl]');pu.value='';pu.placeholder=cfg.priceurlSet?'saved (hidden) · type to replace':'https://example.com/price.json'}$('chiprow').style.display=cfg.chipClock?'':'none';goalUi();priceUi();
- notifyForm();pagesFrom(cfg.pages);schedFrom(cfg.sched);fcFrom(cfg.fcurve);plugUi();solarUi();{const k=document.querySelector('[name=solartok]');k.value='';k.placeholder=cfg.solartokSet?'saved (hidden) · type to replace':''}$('updurl').value=cfg.updurl||'';$('langsel').value=cfg.lang||'en';setLang(cfg.lang||'en');$('pauto').checked=!!cfg.poolauto;{const su=document.querySelector('[name=solarurl]');su.value='';su.placeholder=cfg.solarurlSet?'saved (hidden) · type to replace':'http://192.168.1.50/status'}{const mp=document.querySelector('[name=mqttpass]');mp.value='';mp.placeholder=cfg.mqttpassSet?'saved (hidden)':''}}
+ notifyForm();pagesFrom(cfg.pages);schedFrom(cfg.sched);fcFrom(cfg.fcurve);plugUi();solarUi();{const k=document.querySelector('[name=solartok]');k.value='';k.placeholder=cfg.solartokSet?'saved (hidden) · type to replace':''}$('updurl').value=cfg.updurl||'';$('updsrc').value=cfg.updsrc||0;updSrc();$('langsel').value=cfg.lang||'en';setLang(cfg.lang||'en');$('pauto').checked=!!cfg.poolauto;{const su=document.querySelector('[name=solarurl]');su.value='';su.placeholder=cfg.solarurlSet?'saved (hidden) · type to replace':'http://192.168.1.50/status'}{const mp=document.querySelector('[name=mqttpass]');mp.value='';mp.placeholder=cfg.mqttpassSet?'saved (hidden)':''}}
 document.querySelectorAll('form[data-f]').forEach(f=>f.onsubmit=e=>{e.preventDefault();const d={};
  f.querySelectorAll('[name]').forEach(el=>{d[el.name]=el.type=='checkbox'?el.checked:(el.type=='range'||el.type=='number'||el.tagName=='SELECT')?Number(el.value):el.value});
  act('/api/settings',JSON.stringify(d)).then(loadCfg)});
@@ -1325,7 +1330,7 @@ function setLang(l,save){const d=I18N[l]||{};document.documentElement.lang=l;
  for(const k in TITLES_EN)titles[k]=d[TITLES_EN[k]]||TITLES_EN[k];if(typeof cur!='undefined'&&$('title'))$('title').textContent=titles[cur];
  if(save)act('/api/settings',JSON.stringify({lang:l}))}
 
-/* ---------------- 1.7: boost, solar types, crash report, timeline, daily bests, pool statistics, support upload */
+/* ---------------- 1.7: boost, solar types, crash report, timeline, daily bests, pool statistics */
 const SITE='https://anvil.hitech-gsm.ro',SITE_REPO='eduionita/AxeForge';
 async function boost(h){await act('/api/boost',JSON.stringify({hours:h}));tick()}
 function solarUi(){const t=+$('solartype').value,sh=(i,v)=>$(i).style.display=v?'':'none',inv=t>=1&&t<=3;

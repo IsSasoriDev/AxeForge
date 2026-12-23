@@ -116,7 +116,8 @@ components:
         mqtturi: {type: string, description: 'mqtt://host:1883 or mqtts://host:8883'}
         mqttuser: {type: string}
         mqttpre: {type: string, description: 'discovery prefix, default homeassistant'}
-        updurl: {type: string, description: 'site checked first for releases (a GitHub-style /releases page); empty = the AxeForge site, then GitHub. Releases must be signed either way'}
+        updurl: {type: string, description: 'your own release address (a GitHub-style /releases page), used with updsrc 3. Releases must be signed either way'}
+        updsrc: {type: integer, description: 'where updates are looked for and downloaded from: 0 the AxeForge site then GitHub, 1 the AxeForge site, 2 GitHub, 3 updurl'}
         updbeta: {type: boolean, description: also take pre-releases}
         plugon: {type: boolean, description: read the power at the wall from a smart plug}
         plugtype: {type: integer, description: '0 Shelly Gen2+, 1 Shelly Gen1, 2 Tasmota, 3 your own URL with JSON'}
@@ -291,12 +292,13 @@ paths:
                   otaPending: {type: boolean, description: a new firmware is on trial under the OTA guard}
                   update:
                     type: object
-                    description: the self-update from GitHub releases
+                    description: the self-update
                     properties:
                       latest: {type: string, description: 'newest release tag, e.g. v1.4.9; empty until the first check'}
                       newer: {type: boolean, description: the latest release is newer than this firmware}
                       state: {type: string, enum: [idle, checking, downloading, failed]}
                       pct: {type: integer, description: 'download progress, %'}
+                      source: {type: string, description: address the last release was found at}
                       msg: {type: string, description: the last result, for people}
                       auto: {type: boolean, description: auto-update is on}
                   watchdog:

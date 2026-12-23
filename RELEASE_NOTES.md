@@ -4,6 +4,10 @@ Newest first. Each release is a `## AxeForge vX.Y.Z` section; the release workfl
 
 ## Unreleased
 
+Nothing yet.
+
+## AxeForge v1.7.0
+
 ### New
 - **Solar without looking up URLs.** *Tuning → Solar surplus* now has a list: APsystems EZ1 (local mode), OpenDTU, AhoyDTU, Shelly EM / 3EM, Shelly Pro 3EM, Fronius and Home Assistant. Pick yours and type its address. For an inverter you also set how much to keep back for the house. An inverter that is asleep at night counts as 0 W. Built from each maker's documentation and not yet tried on every one of them: tell us how yours does.
 - **Boost.** Full power for 1, 2 or 4 hours, whatever quiet hours, the schedule, solar, heater mode or the electricity price say. It runs the normal tuned clock, never more. *Tuning → Boost*, and in *Swarm* for all miners at once.
@@ -15,6 +19,7 @@ Newest first. Each release is a `## AxeForge vX.Y.Z` section; the release workfl
 - **Best share of each day** as a chart over 60 days, and a leaderboard in *Swarm*.
 - **History timeline.** The History card draws what happened when, one line per kind.
 - **Send to AxeForge.** *System → Live logs* can upload the support file and gives you a short code for your bug report. It asks first and says what is in the file.
+- **Choose where updates come from.** *System → Firmware update → Get updates from*: automatic (the AxeForge site, then GitHub), only the AxeForge site, only GitHub, or your own address. The miner checks there and downloads from there. An address you had set before stays selected and is now the only one asked.
 - **Beta versions.** *System → Firmware update → Beta versions* also offers test versions. They are signed like the others.
 - **Wall power when the plug is away.** The miner learns how its own power reading compares with the smart plug's and uses that while the plug doesn't answer. *Tuning → Smart plug* shows how much of the wall power reaches the miner.
 - **Grafana dashboard** for `/api/metrics`, in `docs/grafana`.

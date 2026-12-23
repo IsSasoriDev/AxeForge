@@ -40,6 +40,7 @@ static volatile bool s_setup = false;
 // the cable goes, or for a scan from the Wi-Fi form.
 static bool s_radio_off = false;
 static int s_retries = 0;
+static volatile bool s_judge = false;   // this start is the trial of a new network, see tick()
 static volatile bool s_joined = false;  // had an address on the saved network since boot
 static esp_timer_handle_t s_reconnect_timer;
 
@@ -280,6 +281,7 @@ void start()
 
     Settings &s = settings::get();
     strncpy(g_state.ssid, s.wifi_ssid, sizeof(g_state.ssid) - 1);
+    s_judge = s.wifi_trial;
     esp_wifi_set_mode(WIFI_MODE_STA);
     if (s.wifi_ssid[0]) {
         wifi_config_t sta = {};
@@ -309,11 +311,16 @@ bool connected() { return s_connected || eth::up(); }
 // without an address on it in this long, the miner goes back to the one that worked.
 #define TRIAL_S 120
 
+// Only a start that began on the new network can judge it. The page saves it while
+// the miner is still on the old one, a second before the restart: judged there, the
+// old connection counted as the new one's and the old network was forgotten.
+void network_edited() { s_judge = false; }
+
 void tick()
 {
     staticip::tick();
     Settings &c = settings::get();
-    if (!c.wifi_trial || s_radio_off) return;  // Ethernet only: nothing to judge yet
+    if (!s_judge || !c.wifi_trial || s_radio_off) return;  // Ethernet only: nothing to judge yet
     if (s_joined) {
         c.wifi_trial = false;
         c.wifi_old_ssid[0] = c.wifi_old_pass[0] = 0;
@@ -330,8 +337,8 @@ void tick()
     c.wifi_trial = false;
     c.wifi_old_ssid[0] = c.wifi_old_pass[0] = 0;
     settings::save();
-    // a restart, not a change in place: the driver refuses another network while it
-    // is still trying the last one, and the miner then stayed off both
+    // a restart, not a change in place: the driver may refuse another network while
+    // it is still trying the last one
     web::restart(why);
 }
 

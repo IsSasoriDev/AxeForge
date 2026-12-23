@@ -321,6 +321,8 @@ void load()
     get_str(h, "mqttpass", s.mqtt_pass, sizeof(s.mqtt_pass));
     get_str(h, "mqttpre", s.mqtt_prefix, sizeof(s.mqtt_prefix));
     get_str(h, "updurl", s.update_url, sizeof(s.update_url));
+    if (s.update_url[0]) s.update_src = 3;  // set before there was a choice
+    get_u8(h, "updsrc", s.update_src);
     get_bool(h, "updbeta", s.update_beta);
     get_bool(h, "plugon", s.plug_on);
     get_u8(h, "plugtype", s.plug_type);
@@ -474,6 +476,7 @@ void save()
     nvs_set_str(h, "mqttpass", s.mqtt_pass);
     nvs_set_str(h, "mqttpre", s.mqtt_prefix);
     nvs_set_str(h, "updurl", s.update_url);
+    nvs_set_u8(h, "updsrc", s.update_src);
     nvs_set_u8(h, "updbeta", s.update_beta);
     nvs_set_u8(h, "plugon", s.plug_on);
     nvs_set_u8(h, "plugtype", s.plug_type);

@@ -32,9 +32,9 @@
 
 static const char *TAG = "fwupdate";
 
-// Where releases are looked for, in order: the user's own address if set, then
-// AxeForge's own site, then GitHub (the account there is restricted since
-// December 2026; it stays as the last resort). Each answers
+// Where releases are looked for (settings.update_src): these two in order, only one
+// of them, or the user's own address. The files come from where the release was
+// found. Each answers
 // <repo>/releases/latest with a redirect to .../tag/<tag>, and serves
 // <repo>/releases/download/<tag>/<file>.
 static const char *const SOURCES[] = {
@@ -272,9 +272,11 @@ static void do_check()
     s_info.state = State::Checking;
     char tag[24] = "";
     const char *own = settings::get().update_url;
-    for (int i = -1; i < (int) N_SOURCES && !tag[0]; i++) {
-        const char *repo = i < 0 ? own : SOURCES[i];
-        if (!repo[0]) continue;
+    const uint8_t src = settings::get().update_src;
+    const bool only_own = src == 3 && own[0];
+    for (int i = 0; i < (int) N_SOURCES && !tag[0]; i++) {
+        if (only_own ? i > 0 : (src == 1 || src == 2) && i != src - 1) continue;
+        const char *repo = only_own ? own : SOURCES[i];
         latest_tag(repo, tag, sizeof(tag));
         if (settings::get().update_beta) {
             char beta[24];
@@ -289,10 +291,12 @@ static void do_check()
         return;
     }
     const char *cur = esp_app_get_description()->version;
+    const char *host = strstr(s_repo, "://");
+    host = host ? host + 3 : s_repo;
     snprintf(s_info.latest, sizeof(s_info.latest), "%s", tag);
     s_info.newer = is_newer(tag, cur);
-    if (s_info.newer) snprintf(s_info.msg, sizeof(s_info.msg), "AxeForge %s is available", tag);
-    else snprintf(s_info.msg, sizeof(s_info.msg), "Up to date (latest release %s)", tag);
+    if (s_info.newer) snprintf(s_info.msg, sizeof(s_info.msg), "AxeForge %s is available from %.*s", tag, (int) strcspn(host, "/"), host);
+    else snprintf(s_info.msg, sizeof(s_info.msg), "Up to date (latest release %s on %.*s)", tag, (int) strcspn(host, "/"), host);
     ESP_LOGI(TAG, "latest release %s, running %s%s (%s)", tag, cur, s_info.newer ? ": update available" : "", s_repo);
     s_info.state = State::Idle;
 }
@@ -494,6 +498,7 @@ static bool auto_ok()
 // Flash writes need a task whose stack is in internal RAM, so the install runs in
 // its own task, made only for it; the periodic check lives on a PSRAM stack.
 static volatile bool s_installing = false;
+static volatile bool s_forget = false;  // the source changed: drop what the old one said
 
 static void install_task(void *)
 {
@@ -527,6 +532,11 @@ static void task(void *)
         if (s_check_req || now_s >= next_s) {
             bool asked = s_check_req;
             s_check_req = false;
+            if (s_forget && !s_installing) {
+                s_forget = false;
+                s_info.latest[0] = s_repo[0] = 0;
+                s_info.newer = false;
+            }
             next_s = now_s + CHECK_EVERY_S;
             if (asked) s_failed_tag[0] = 0;  // a manual check clears the failure
             do_check();
@@ -550,6 +560,14 @@ void start()
 }
 
 void check_now() { s_check_req = true; }
+
+void source_changed()
+{
+    s_forget = true;
+    s_check_req = true;
+}
+
+const char *source() { return s_repo; }
 
 bool install_now()
 {

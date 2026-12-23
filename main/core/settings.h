@@ -164,6 +164,7 @@ struct Settings {
     // where self-updates come from: a repo address that serves
     // <url>/releases/latest; empty = AxeForge's own site, then GitHub
     char update_url[112] = "";
+    uint8_t update_src = 0;        // 0 AxeForge site then GitHub, 1 AxeForge site, 2 GitHub, 3 update_url
     bool update_beta = false;      // also take pre-releases
 
     // a smart plug measuring the miner at the wall

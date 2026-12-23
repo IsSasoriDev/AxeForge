@@ -140,6 +140,42 @@ static void build_midstates(const Work &w, AsicJob &cj)
 }
 #endif
 
+// The rest of a unit of work, once w.merkle_root is known.
+static void finish(const StratumJob &sj, uint32_t version, uint32_t ntime, uint32_t version_mask, double pool_diff, Work &w,
+                   AsicJob &cj)
+{
+    strncpy(w.job_id, sj.job_id, sizeof(w.job_id) - 1);
+    w.job_id[sizeof(w.job_id) - 1] = 0;
+    w.version = version;
+    w.version_mask = version_mask;
+    w.ntime = ntime;
+    w.nbits = sj.nbits;
+    w.pool_diff = pool_diff;
+    swap_words(sj.prev_hash_raw, w.prev_hash, 32);
+    w.valid = true;
+
+#if AF_ASIC_BM1397
+    memcpy(cj.merkle4, w.merkle_root + 28, 4);
+    memset(cj.starting_nonce, 0, 4);
+    memcpy(cj.nbits, &sj.nbits, 4);
+    memcpy(cj.ntime, &w.ntime, 4);
+    build_midstates(w, cj);
+#else
+    // chip job: merkle/prevhash word-swapped and fully reversed
+    uint8_t tmp[32];
+    swap_words(w.merkle_root, tmp, 32);
+    reverse(tmp, 32);
+    memcpy(cj.merkle_root, tmp, 32);
+    memcpy(tmp, sj.prev_hash_raw, 32);
+    reverse(tmp, 32);
+    memcpy(cj.prev_block_hash, tmp, 32);
+    memset(cj.starting_nonce, 0, 4);
+    memcpy(cj.nbits, &sj.nbits, 4);
+    memcpy(cj.ntime, &w.ntime, 4);
+    memcpy(cj.version, &w.version, 4);
+#endif
+}
+
 void build(const StratumJob &sj, const char *extranonce1, uint32_t en2, int en2_len, uint32_t version_mask,
            double pool_diff, Work &w, AsicJob &cj)
 {
@@ -154,6 +190,10 @@ void build(const StratumJob &sj, const char *extranonce1, uint32_t en2, int en2_
     size_t l1 = strlen(sj.coinb1), le1 = strlen(extranonce1), le2 = strlen(w.extranonce2), l2 = strlen(sj.coinb2);
     size_t bin_len = (l1 + le1 + le2 + l2) / 2;
     uint8_t *cb = (uint8_t *) malloc(bin_len);
+    if (!cb) {
+        w.valid = false;
+        return;
+    }
     size_t o = 0;
     o += hex2bin(sj.coinb1, cb + o, bin_len - o);
     o += hex2bin(extranonce1, cb + o, bin_len - o);
@@ -170,36 +210,20 @@ void build(const StratumJob &sj, const char *extranonce1, uint32_t en2, int en2_
     // pair[0..31] is the merkle root in natural (header) byte order
     memcpy(w.merkle_root, pair, 32);
 
-    strncpy(w.job_id, sj.job_id, sizeof(w.job_id) - 1);
-    w.job_id[sizeof(w.job_id) - 1] = 0;
-    w.version = sj.version;
-    w.version_mask = version_mask;
-    w.ntime = sj.ntime;
-    w.nbits = sj.nbits;
-    w.pool_diff = pool_diff;
-    swap_words(sj.prev_hash_raw, w.prev_hash, 32);
-    w.valid = true;
+    finish(sj, sj.version, sj.ntime, version_mask, pool_diff, w, cj);
+}
 
+void build_fixed(const StratumJob &sj, uint32_t ntime, uint32_t seq, uint32_t version_mask, double pool_diff, Work &w,
+                 AsicJob &cj)
+{
+    w.extranonce2[0] = 0;
+    memcpy(w.merkle_root, sj.root, 32);
 #if AF_ASIC_BM1397
-    memcpy(cj.merkle4, w.merkle_root + 28, 4);
-    memset(cj.starting_nonce, 0, 4);
-    memcpy(cj.nbits, &sj.nbits, 4);
-    memcpy(cj.ntime, &sj.ntime, 4);
-    build_midstates(w, cj);
+    const uint32_t version = version_after(sj.version, version_mask, seq * 4);  // four midstates per job
 #else
-    // chip job: merkle/prevhash word-swapped and fully reversed
-    uint8_t tmp[32];
-    swap_words(w.merkle_root, tmp, 32);
-    reverse(tmp, 32);
-    memcpy(cj.merkle_root, tmp, 32);
-    memcpy(tmp, sj.prev_hash_raw, 32);
-    reverse(tmp, 32);
-    memcpy(cj.prev_block_hash, tmp, 32);
-    memset(cj.starting_nonce, 0, 4);
-    memcpy(cj.nbits, &sj.nbits, 4);
-    memcpy(cj.ntime, &sj.ntime, 4);
-    memcpy(cj.version, &sj.version, 4);
+    const uint32_t version = sj.version;
 #endif
+    finish(sj, version, ntime, version_mask, pool_diff, w, cj);
 }
 
 double nonce_difficulty(const Work &w, uint32_t nonce, uint32_t version, uint8_t *hash_out)
@@ -262,6 +286,8 @@ void describe_template(const StratumJob &sj, const char *en1, int en2_len, Block
     swap_words(sj.prev_hash_raw, ph, 32);
     reverse(ph, 32);
     bin2hex(ph, 32, t.prev_hash);
+
+    if (sj.fixed_root) return;  // the pool shows no coinbase on a standard channel
 
     // rebuild the coinbase with a zero extranonce2 and walk its outputs
     if (en2_len < 0 || en2_len > 16) return;  // pools.cpp refuses these; never size a buffer from one

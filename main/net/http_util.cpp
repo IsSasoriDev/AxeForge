@@ -1,5 +1,6 @@
 #include "http_util.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "esp_crt_bundle.h"
@@ -11,7 +12,7 @@ static const char *TAG = "http";
 
 namespace http {
 
-char *get(const char *url, size_t max_len, int timeout_ms, bool quiet)
+char *get(const char *url, size_t max_len, int timeout_ms, bool quiet, const char *bearer)
 {
     esp_http_client_config_t cfg = {};
     cfg.url = url;
@@ -24,6 +25,11 @@ char *get(const char *url, size_t max_len, int timeout_ms, bool quiet)
         return NULL;
     }
     esp_http_client_set_header(c, "Accept-Encoding", "identity");
+    if (bearer && bearer[0]) {
+        char auth[240];
+        snprintf(auth, sizeof(auth), "Bearer %s", bearer);
+        esp_http_client_set_header(c, "Authorization", auth);  // copied
+    }
     char *buf = NULL;
     if (esp_http_client_open(c, 0) == ESP_OK) {
         esp_http_client_fetch_headers(c);

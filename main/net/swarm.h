@@ -12,7 +12,10 @@ bool remove(const char *ip);
 void request_scan();           // probes the local /24 for miners, in the background
 void flush();                  // the monitor task: writes a changed list to flash
 // Swarm control: sends one action to every AxeForge miner in the list that is
-// online ("restart", "update", "quiet_on", "quiet_off"), in the background.
+// online ("restart", "update", "quiet_on", "quiet_off", "boost", "boost_off"), in
+// the background. "rollout" updates them one at a time: the next one starts only
+// when the last is back on the new version and mining, and a failure stops it.
+// "stop" ends a rollout after the miner it is on.
 // False if the action is unknown or one is already running.
 bool request_action(const char *action);
 // Posts this JSON (copied) to /api/settings on every online AxeForge miner.

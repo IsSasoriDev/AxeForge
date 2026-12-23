@@ -2,9 +2,33 @@
 
 Newest first. Each release is a `## AxeForge vX.Y.Z` section; the release workflow puts that section on the GitHub release page. Changes that are merged but not yet released go under **Unreleased**.
 
-## Unreleased
+## AxeForge v1.7.0
 
-Nothing yet.
+### New
+- **Solar without looking up URLs.** *Tuning → Solar surplus* now has a list: APsystems EZ1 (local mode), OpenDTU, AhoyDTU, Shelly EM / 3EM, Shelly Pro 3EM, Fronius and Home Assistant. Pick yours and type its address. For an inverter you also set how much to keep back for the house. An inverter that is asleep at night counts as 0 W. Built from each maker's documentation and not yet tried on every one of them: tell us how yours does.
+- **Boost.** Full power for 1, 2 or 4 hours, whatever quiet hours, the schedule, solar, heater mode or the electricity price say. It runs the normal tuned clock, never more. *Tuning → Boost*, and in *Swarm* for all miners at once.
+- **Crash report.** When the miner crashes, it writes down the task, the reason and the call stack, and shows them after the restart under *System → Last crash*. The support file has it too, so a crash can be found without a USB cable.
+- **Safe mode.** After three crashes in a row at start-up the miner starts without Ethernet (when Wi-Fi is set up) and without the extras, so you can reach it and update it. It still mines.
+- **Fixed IP addresses** for Wi-Fi and Ethernet. *Network → Fixed address*. If the router doesn't answer on it, the miner uses DHCP until the next restart.
+- **Update the Swarm one by one.** The next miner starts only when the last one is back on the new version and mining. If one isn't, the rest stay as they are.
+- **What the pools say.** *Pools* shows the hashrate, workers and best share the pool has for your address, and on OCEAN the unpaid balance and what the next block would pay. Works with OCEAN, CKPool and Public Pool.
+- **Best share of each day** as a chart over 60 days, and a leaderboard in *Swarm*.
+- **History timeline.** The History card draws what happened when, one line per kind.
+- **Send to AxeForge.** *System → Live logs* can upload the support file and gives you a short code for your bug report. It asks first and says what is in the file.
+- **Choose where updates come from.** *System → Firmware update → Get updates from*: automatic (the AxeForge site, then GitHub), only the AxeForge site, only GitHub, or your own address. The miner checks there and downloads from there. An address you had set before stays selected and is now the only one asked.
+- **Beta versions.** *System → Firmware update → Beta versions* also offers test versions. They are signed like the others.
+- **Wall power when the plug is away.** The miner learns how its own power reading compares with the smart plug's and uses that while the plug doesn't answer. *Tuning → Smart plug* shows how much of the wall power reaches the miner.
+- **Grafana dashboard** for `/api/metrics`, in `docs/grafana`.
+
+### Fixes
+- **Pools that pay thousands of miners in the coinbase work** ([#98](https://github.com/IsSasoriDev/AxeForge/issues/98)). Stratum V2 jobs over 16 kB ended the connection; now the largest job the protocol allows fits. A pool that says its coinbase is too large for an extended channel gets a standard channel. Stratum V1 jobs can be up to 1 MB. Tried on a NerdQaxe++ with a 65 kB coinbase over V2 and a 340 kB one over V1.
+- **The electricity price stays as you typed it** ([#99](https://github.com/IsSasoriDev/AxeForge/issues/99)). 0.260 came back as 0.25999999 and the form then refused to save anything on that page.
+- **Ethernet no longer loses packets when memory is short.** Every packet sent needed a fresh piece of internal memory, and a BS-1 sometimes had none left ("Failed to allocate priv TX buffer"). It now has its own from the start, and status pages no longer eat into the same memory.
+- **Changing Wi-Fi can't lock you out.** A new network that doesn't connect within 2 minutes is dropped: the miner restarts on the old one.
+- **The setup network stays up while you use it.** The miner kept looking for its old network every 10 seconds, which took the setup network off the air each time.
+- **More free memory, and the same on every start.** The screen's buffers could end up in the memory kept for the network, which left some miners with a few kB. They now have their place from the start: a NerdQaxe++ has 26 kB free instead of 20.
+- Bluetooth setup no longer starts on a miner that is already set up and has no memory for it.
+- A series of crashes is one line in the History with a count, instead of pushing everything else out.
 
 ## AxeForge v1.6.0
 

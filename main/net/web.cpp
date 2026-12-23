@@ -581,8 +581,9 @@ static cJSON *settings_json()
     cJSON_AddBoolToObject(r, "mqttpassSet", c.mqtt_pass[0] != 0);  // never sent back
     cJSON_AddStringToObject(r, "mqttpre", c.mqtt_prefix);
     cJSON_AddStringToObject(r, "pricepath", c.price_path);
-    cJSON_AddNumberToObject(r, "pricemax", c.price_max);
-    cJSON_AddNumberToObject(r, "eprice", c.energy_price);
+    // rounded: a float's 0.260 is 0.25999999, which the form then refuses to save
+    cJSON_AddNumberToObject(r, "pricemax", round(c.price_max * 10000.0) / 10000);
+    cJSON_AddNumberToObject(r, "eprice", round(c.energy_price * 100000.0) / 100000);
     cJSON_AddStringToObject(r, "currency", c.currency);
     cJSON_AddBoolToObject(r, "quieton", c.quiet_on);
     cJSON_AddNumberToObject(r, "quietfrom", c.quiet_from);

@@ -2,10 +2,6 @@
 
 Newest first. Each release is a `## AxeForge vX.Y.Z` section; the release workflow puts that section on the GitHub release page. Changes that are merged but not yet released go under **Unreleased**.
 
-## Unreleased
-
-Nothing yet.
-
 ## AxeForge v1.7.0
 
 ### New
@@ -25,6 +21,8 @@ Nothing yet.
 - **Grafana dashboard** for `/api/metrics`, in `docs/grafana`.
 
 ### Fixes
+- **Pools that pay thousands of miners in the coinbase work** ([#98](https://github.com/IsSasoriDev/AxeForge/issues/98)). Stratum V2 jobs over 16 kB ended the connection; now the largest job the protocol allows fits. A pool that says its coinbase is too large for an extended channel gets a standard channel. Stratum V1 jobs can be up to 1 MB. Tried on a NerdQaxe++ with a 65 kB coinbase over V2 and a 340 kB one over V1.
+- **The electricity price stays as you typed it** ([#99](https://github.com/IsSasoriDev/AxeForge/issues/99)). 0.260 came back as 0.25999999 and the form then refused to save anything on that page.
 - **Ethernet no longer loses packets when memory is short.** Every packet sent needed a fresh piece of internal memory, and a BS-1 sometimes had none left ("Failed to allocate priv TX buffer"). It now has its own from the start, and status pages no longer eat into the same memory.
 - **Changing Wi-Fi can't lock you out.** A new network that doesn't connect within 2 minutes is dropped: the miner restarts on the old one.
 - **The setup network stays up while you use it.** The miner kept looking for its old network every 10 seconds, which took the setup network off the air each time.

@@ -123,6 +123,7 @@ struct PoolSlot {
     bool have = false;
     uint32_t gen = 0;
     uint32_t en2 = 0;
+    uint32_t fixed_gen = 0, fixed_ntime = 0;  // last fixed-root work sent
     int32_t credit = 0;      // split-mode scheduler
     uint32_t shown_gen = 0;  // template last decoded for the UI
     BlockTemplate decoded;
@@ -291,7 +292,26 @@ static void job_task(void *)
 
         Work w;
         AsicJob cj;
-        work::build(s.tmpl, s.info.en1, s.en2++, s.info.en2_len, s.info.version_mask, s.info.difficulty, w, cj);
+        if (s.tmpl.fixed_root) {
+            const uint32_t nt = work::fixed_root_ntime(s.tmpl, esp_timer_get_time());
+#if !AF_ASIC_BM1397
+            // the same job again would make the chips repeat themselves; they have
+            // versions to roll for far longer than the second until the next one
+            if (s.fixed_gen == s.gen && s.fixed_ntime == nt) {
+                ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(50));
+                continue;
+            }
+#endif
+            s.fixed_gen = s.gen;
+            s.fixed_ntime = nt;
+            work::build_fixed(s.tmpl, nt, s.en2++, s.info.version_mask, s.info.difficulty, w, cj);
+        } else {
+            work::build(s.tmpl, s.info.en1, s.en2++, s.info.en2_len, s.info.version_mask, s.info.difficulty, w, cj);
+        }
+        if (!w.valid) {  // no memory for this coinbase just now
+            vTaskDelay(pdMS_TO_TICKS(500));
+            continue;
+        }
         w.pool = p;
         asic::set_difficulty_mask(asic_difficulty(min_diff));
         asic::set_version_mask(roll_mask);
